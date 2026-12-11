@@ -69,7 +69,7 @@ func _tex(base: String, tile_m: float, tint := Color(1, 1, 1), triplanar := true
 	m.albedo_texture = load(_tex_path(base, "color"))
 	m.normal_enabled = true
 	m.normal_texture = load(_tex_path(base, "normal"))
-	m.normal_scale = 0.5
+	m.normal_scale = 0.18
 	var rough_path := _tex_path(base, "rough")
 	if rough_path != "":
 		m.roughness_texture = load(rough_path)
@@ -213,7 +213,7 @@ func _building(centre: Vector3, w: float, depth: float, floors: int, side: float
 	var bm := BoxMesh.new()
 	bm.size = Vector3(w, total_h, depth)
 	body.mesh = bm
-	body.material_override = _tex("Plaster006", 1.4, colour, true)
+	body.material_override = _tex("Plaster006", 1.2, colour, true)
 	body.position = centre + Vector3(0, total_h * 0.5, 0)
 	add_child(body)
 	var cs := CollisionShape3D.new()
@@ -318,8 +318,16 @@ func _window(wx: float, wy: float, face_z: float, outward: float, w: float, h: f
 		# slab, parapet and a couple of railings
 		_slabs.append(Transform3D(basis.scaled(Vector3(w + 0.9, 0.14, 1.1)), Vector3(wx, wy - h * 0.5 - 0.20, face_z + outward * 0.55)))
 		_parapets.append(Transform3D(basis.scaled(Vector3(w + 0.9, 0.85, 0.10)), Vector3(wx, wy - h * 0.5 + 0.24, face_z + outward * 1.06)))
-		_bars.append(Transform3D(basis.scaled(Vector3(0.08, 0.85, 1.0)), Vector3(wx - (w + 0.9) * 0.5 + 0.05, wy - h * 0.5 + 0.24, face_z + outward * 0.55)))
-		_bars.append(Transform3D(basis.scaled(Vector3(0.08, 0.85, 1.0)), Vector3(wx + (w + 0.9) * 0.5 - 0.05, wy - h * 0.5 + 0.24, face_z + outward * 0.55)))
+		# metal railing on top of the parapet, plus side returns
+		var rail_y := wy - h * 0.5 + 0.66
+		var rail_z := face_z + outward * 1.06
+		_bars.append(Transform3D(basis.scaled(Vector3(w + 0.9, 0.05, 0.06)), Vector3(wx, rail_y + 0.42, rail_z)))
+		var nb := int((w + 0.9) / 0.16)
+		for bi in range(nb + 1):
+			var bx := wx - (w + 0.9) * 0.5 + float(bi) * 0.16
+			_bars.append(Transform3D(basis.scaled(Vector3(0.03, 0.42, 0.03)), Vector3(bx, rail_y + 0.21, rail_z)))
+		_bars.append(Transform3D(basis.scaled(Vector3(0.03, 0.42, 1.0)), Vector3(wx - (w + 0.9) * 0.5 + 0.02, rail_y + 0.21, face_z + outward * 0.55)))
+		_bars.append(Transform3D(basis.scaled(Vector3(0.03, 0.42, 1.0)), Vector3(wx + (w + 0.9) * 0.5 - 0.02, rail_y + 0.21, face_z + outward * 0.55)))
 
 func _parapet(cx: float, face_z: float, w: float, depth: float, roof_y: float, outward: float) -> void:
 	var back_z := face_z - outward * depth

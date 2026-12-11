@@ -114,8 +114,9 @@ func _build_environment() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.fog_light_color = Color(0.78, 0.76, 0.70) if _real else Color(0.72, 0.78, 0.86)
 	if _real:
-		env.fog_density = 0.0018
-		env.fog_sky_affect = 0.0
+		env.fog_density = 0.0032
+		env.fog_sky_affect = 0.12
+		env.fog_light_color = Color(0.84, 0.79, 0.70)
 		env.tonemap_exposure = 0.70
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.60, 0.58, 0.54)
@@ -128,6 +129,15 @@ func _build_environment() -> void:
 	sun.directional_shadow_max_distance = 180.0
 	sun.shadow_bias = 0.04
 	add_child(sun)
+
+	if _real:
+		# weak bounce fill so the shadow side of the street is not black
+		var fill := DirectionalLight3D.new()
+		fill.rotation = Vector3(deg_to_rad(-20.0), deg_to_rad(62.0), 0.0)
+		fill.light_energy = 0.35
+		fill.light_color = Color(0.85, 0.87, 0.95)
+		fill.shadow_enabled = false
+		add_child(fill)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -153,8 +163,8 @@ func _build_hud() -> void:
 func _update_time() -> void:
 	if _real:
 		sun.rotation = Vector3(deg_to_rad(-48.0), deg_to_rad(-118.0), 0.0)
-		sun.light_energy = 1.45
-		sun.light_color = Color(1.0, 0.96, 0.90)
+		sun.light_energy = 1.55
+		sun.light_color = Color(1.0, 0.94, 0.84)
 		sun.shadow_blur = 1.2
 		return
 	var t: float = fmod(time_of_day, 24.0)
