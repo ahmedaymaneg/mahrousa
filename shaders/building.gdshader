@@ -25,7 +25,7 @@ void fragment() {
 	// ground floor is shopfront glass, wider openings
 	float shop = step(v, 3.4) * step(0.9, v) * step(0.06, fu) * step(fu, 0.94);
 	float glass = max(win, shop * 0.85);
-	vec3 base = texture(wall_tex, vec2(u, v) * 0.09).rgb;
+	vec3 base = texture(wall_tex, vec2(u, v) * 0.33).rgb;
 	vec3 col = mix(wall_color * mix(vec3(1.0), base, 0.45), glass_color, glass);
 	// grime bands
 	col *= 0.94 + 0.06 * sin(v * 1.7 + u * 0.4);

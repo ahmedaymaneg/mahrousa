@@ -36,6 +36,15 @@ const CAR_SCENES := [
 	preload("res://assets/kenney/cars/hatchback-sports.glb"),
 	preload("res://assets/kenney/cars/sedan-sports.glb")
 ]
+const BUILDING_SCENES := [
+	preload("res://assets/kenney/buildings/building-a.glb"),
+	preload("res://assets/kenney/buildings/building-b.glb"),
+	preload("res://assets/kenney/buildings/building-c.glb"),
+	preload("res://assets/kenney/buildings/building-d.glb"),
+	preload("res://assets/kenney/buildings/building-e.glb"),
+	preload("res://assets/kenney/buildings/building-f.glb")
+]
+
 const TREE_SCENES := [
 	preload("res://assets/kenney/nature/tree_cone.glb"),
 	preload("res://assets/kenney/nature/tree_blocks.glb")
@@ -52,7 +61,7 @@ func build() -> void:
 		for j in range(GRID):
 			_build_block(i, j)
 	_build_nile()
-	_build_palms()
+	# palms replaced by the Kenney nature kit for now
 	_build_lamps()
 	_scatter_props()
 
@@ -126,7 +135,7 @@ func _build_ground() -> void:
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(1200, 1200)
 	mi.mesh = pm
-	mi.material_override = _textured("Road012A", Color(0.42, 0.42, 0.45), 220.0)
+	mi.material_override = _textured("Asphalt033", Color(0.30, 0.30, 0.32), 300.0)
 	body.add_child(mi)
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
@@ -172,7 +181,7 @@ func _build_block(i: int, j: int) -> void:
 	var cx := x0 + BLOCK * 0.5
 	var cz := z0 + BLOCK * 0.5
 	var slab := _add_box(Vector3(cx, SIDEWALK_H * 0.5, cz), Vector3(BLOCK, SIDEWALK_H, BLOCK), Color(0.80, 0.78, 0.74), true)
-	slab.get_child(0).material_override = _textured("Concrete049", Color(0.92, 0.90, 0.86), 10.0)
+	slab.get_child(0).material_override = _textured("Concrete049", Color(0.92, 0.90, 0.86), 14.0)
 
 	var lots := 2
 	var lot_w := (BLOCK - 7.0) / lots
@@ -190,78 +199,56 @@ func _build_block(i: int, j: int) -> void:
 			_add_building(Vector3(lx, SIDEWALK_H + h * 0.5, lz), Vector3(w, h, d), x0, z0)
 
 func _add_building(pos: Vector3, size: Vector3, bx0: float, bz0: float) -> void:
-	var wall: Color = WALLS[rng.randi() % WALLS.size()]
+	var scene: PackedScene = BUILDING_SCENES[rng.randi() % BUILDING_SCENES.size()]
+	var inst := scene.instantiate()
+	var bbox := _scene_bounds(inst)
+	var scale_factor: float = size.x / max(bbox.x, 0.2)
+	inst.scale = Vector3(scale_factor, scale_factor, scale_factor)
+	inst.position = Vector3(pos.x, SIDEWALK_H, pos.z)
+	inst.rotation.y = 0.0 if rng.randf() < 0.5 else PI * 0.5
+	add_child(inst)
+
+	var footprint := Vector3(bbox.x * scale_factor, bbox.y * scale_factor, bbox.z * scale_factor)
 	var body := StaticBody3D.new()
-	body.position = pos
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = size
-	mi.mesh = bm
-	mi.material_override = _wall_material(wall)
-	body.add_child(mi)
+	body.position = Vector3(pos.x, SIDEWALK_H + footprint.y * 0.5, pos.z)
 	var cs := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
-	shape.size = size
+	shape.size = footprint
 	cs.shape = shape
 	body.add_child(cs)
 	add_child(body)
 
-	var par_h := 0.7
-	_add_box(
-		Vector3(pos.x, pos.y + size.y * 0.5 + par_h * 0.5, pos.z),
-		Vector3(size.x + 0.3, par_h, size.z + 0.3),
-		wall.darkened(0.08), false
-	)
-
-	var tank := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.7
-	cyl.bottom_radius = 0.7
-	cyl.height = 1.6
-	tank.mesh = cyl
-	tank.material_override = _plain(Color(0.72, 0.70, 0.64), 0.8)
-	tank.position = Vector3(pos.x + rng.randf_range(-2, 2), pos.y + size.y * 0.5 + 1.1, pos.z + rng.randf_range(-2, 2))
-	add_child(tank)
-
-	var ac := MeshInstance3D.new()
-	var acm := BoxMesh.new()
-	acm.size = Vector3(1.2, 0.7, 0.9)
-	ac.mesh = acm
-	ac.material_override = _plain(Color(0.78, 0.78, 0.76), 0.7)
-	ac.position = Vector3(pos.x + rng.randf_range(-3, 3), pos.y + size.y * 0.5 + 0.6, pos.z + rng.randf_range(-3, 3))
-	add_child(ac)
-
-	var left_d := pos.x - size.x * 0.5 - bx0
-	var right_d := bx0 + BLOCK - (pos.x + size.x * 0.5)
-	var back_d := pos.z - size.z * 0.5 - bz0
-	var front_d := bz0 + BLOCK - (pos.z + size.z * 0.5)
+	var left_d := pos.x - footprint.x * 0.5 - bx0
+	var right_d := bx0 + BLOCK - (pos.x + footprint.x * 0.5)
+	var back_d := pos.z - footprint.z * 0.5 - bz0
+	var front_d := bz0 + BLOCK - (pos.z + footprint.z * 0.5)
 	var m: float = min(min(left_d, right_d), min(back_d, front_d))
 	var sign_pos := Vector3.ZERO
 	var yaw := 0.0
 	if m == left_d:
-		sign_pos = Vector3(pos.x - size.x * 0.5 - 0.06, SIDEWALK_H + 3.4, pos.z)
+		sign_pos = Vector3(pos.x - footprint.x * 0.5 - 0.08, SIDEWALK_H + footprint.y * 0.42, pos.z)
 		yaw = -PI * 0.5
 	elif m == right_d:
-		sign_pos = Vector3(pos.x + size.x * 0.5 + 0.06, SIDEWALK_H + 3.4, pos.z)
+		sign_pos = Vector3(pos.x + footprint.x * 0.5 + 0.08, SIDEWALK_H + footprint.y * 0.42, pos.z)
 		yaw = PI * 0.5
 	elif m == back_d:
-		sign_pos = Vector3(pos.x, SIDEWALK_H + 3.4, pos.z - size.z * 0.5 - 0.06)
+		sign_pos = Vector3(pos.x, SIDEWALK_H + footprint.y * 0.42, pos.z - footprint.z * 0.5 - 0.08)
 		yaw = PI
 	else:
-		sign_pos = Vector3(pos.x, SIDEWALK_H + 3.4, pos.z + size.z * 0.5 + 0.06)
+		sign_pos = Vector3(pos.x, SIDEWALK_H + footprint.y * 0.42, pos.z + footprint.z * 0.5 + 0.08)
 		yaw = 0.0
 
-	var sign_w: float = min(size.x, size.z) * 0.7
+	var sign_w: float = min(footprint.x, footprint.z) * 0.62
 	var board := MeshInstance3D.new()
 	var q := QuadMesh.new()
-	q.size = Vector2(sign_w, 1.5)
+	q.size = Vector2(sign_w, sign_w * 0.22)
 	board.mesh = q
 	var bmat := StandardMaterial3D.new()
 	var sc: Color = SIGN_COLORS[rng.randi() % SIGN_COLORS.size()]
 	bmat.albedo_color = sc
 	bmat.emission_enabled = true
 	bmat.emission = sc
-	bmat.emission_energy_multiplier = 0.35
+	bmat.emission_energy_multiplier = 0.4
 	board.material_override = bmat
 	board.position = sign_pos
 	board.rotation.y = yaw
@@ -270,13 +257,31 @@ func _add_building(pos: Vector3, size: Vector3, bx0: float, bz0: float) -> void:
 	var label := Label3D.new()
 	label.text = SHOP_NAMES[rng.randi() % SHOP_NAMES.size()]
 	label.font = font
-	label.font_size = 72
-	label.pixel_size = 0.0075
-	label.outline_size = 10
+	label.font_size = 64
+	label.pixel_size = 0.009
+	label.outline_size = 8
 	label.outline_modulate = Color(0.05, 0.05, 0.05)
-	label.position = sign_pos + Vector3(sin(yaw), 0, cos(yaw)) * 0.05
+	label.position = sign_pos + Vector3(sin(yaw), 0, cos(yaw)) * 0.06
 	label.rotation.y = yaw
 	add_child(label)
+
+func _scene_bounds(root: Node) -> Vector3:
+	var mn := Vector3(1e9, 1e9, 1e9)
+	var mx := Vector3(-1e9, -1e9, -1e9)
+	var stack: Array[Node] = [root]
+	while stack.size() > 0:
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D and n.mesh != null:
+			var aabb: AABB = n.mesh.get_aabb()
+			var t: Transform3D = n.transform
+			for i in range(8):
+				var corner: Vector3 = aabb.get_endpoint(i)
+				var p: Vector3 = t * corner
+				mn = Vector3(min(mn.x, p.x), min(mn.y, p.y), min(mn.z, p.z))
+				mx = Vector3(max(mx.x, p.x), max(mx.y, p.y), max(mx.z, p.z))
+		for c in n.get_children():
+			stack.append(c)
+	return mx - mn
 
 func _scatter_props() -> void:
 	# parked cars along the corniche and a few side streets
@@ -289,18 +294,24 @@ func _scatter_props() -> void:
 		add_child(inst)
 		x += 11.0
 	# a few cars parked right by the spawn so the street feels lived in
-	for k in range(6):
+	for k in range(7):
 		var car0: PackedScene = CAR_SCENES[k % CAR_SCENES.size()]
 		var inst0 := car0.instantiate()
-		inst0.position = Vector3(-31.5, 0.0, -70.0 + k * 11.0)
+		inst0.position = Vector3(-62.5, 0.0, -88.0 + k * 10.0)
 		inst0.rotation.y = 0.0
 		add_child(inst0)
-	for k in range(4):
+	for k in range(6):
 		var car1: PackedScene = CAR_SCENES[(k + 2) % CAR_SCENES.size()]
 		var inst1 := car1.instantiate()
-		inst1.position = Vector3(-42.5, 0.0, -52.0 + k * 12.0)
+		inst1.position = Vector3(-53.5, 0.0, -32.0 - k * 10.0)
 		inst1.rotation.y = PI
 		add_child(inst1)
+	for k in range(4):
+		var car2: PackedScene = CAR_SCENES[(k + 1) % CAR_SCENES.size()]
+		var inst2 := car2.instantiate()
+		inst2.position = Vector3(-84.0 + k * 12.0, 0.0, -62.5)
+		inst2.rotation.y = PI * 0.5
+		add_child(inst2)
 
 	for i in range(26):
 		var car: PackedScene = CAR_SCENES[rng.randi() % CAR_SCENES.size()]

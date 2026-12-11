@@ -13,11 +13,13 @@ var clock_label: Label
 var hint_label: Label
 var _frames := 0
 var _shot_path := ""
+var _spawn := Vector3(-58, 1.4, -58)
+var _spawn_yaw := 0.0
 var _lamps: Array[OmniLight3D] = []
 var _wall_mats: Array[ShaderMaterial] = []
 
-const DAY_TOP := Color(0.20, 0.42, 0.74)
-const DAY_HORIZON := Color(0.74, 0.82, 0.90)
+const DAY_TOP := Color(0.13, 0.32, 0.62)
+const DAY_HORIZON := Color(0.70, 0.79, 0.88)
 const NIGHT_TOP := Color(0.02, 0.03, 0.07)
 const NIGHT_HORIZON := Color(0.06, 0.09, 0.15)
 
@@ -27,6 +29,11 @@ func _ready() -> void:
 			_shot_path = a.substr(7)
 		if a.begins_with("--time="):
 			time_of_day = float(a.substr(7))
+		if a.begins_with("--spawn="):
+			var parts := a.substr(8).split(",")
+			_spawn = Vector3(float(parts[0]), 1.4, float(parts[1]))
+		if a.begins_with("--yaw="):
+			_spawn_yaw = float(a.substr(6))
 	_build_environment()
 	city = CityScript.new()
 	city.name = "City"
@@ -36,7 +43,9 @@ func _ready() -> void:
 	player = PlayerScript.new()
 	player.name = "Player"
 	add_child(player)
-	player.global_position = Vector3(-37, 1.4, -37)
+	player.global_position = _spawn
+	player.yaw = _spawn_yaw
+	player.cam_pivot.rotation.y = _spawn_yaw
 	_build_hud()
 	_update_time()
 
@@ -54,6 +63,8 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
 	sky_mat = ProceduralSkyMaterial.new()
+	sky_mat.sun_angle_max = 18.0
+	sky_mat.sun_curve = 0.12
 	sky_mat.sky_top_color = DAY_TOP
 	sky_mat.sky_horizon_color = DAY_HORIZON
 	sky_mat.ground_bottom_color = Color(0.16, 0.15, 0.13)
@@ -61,7 +72,8 @@ func _build_environment() -> void:
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_exposure = 0.9
 	env.fog_enabled = true
 	env.fog_density = 0.0022
 	env.fog_light_color = Color(0.72, 0.78, 0.86)
@@ -102,11 +114,11 @@ func _update_time() -> void:
 	sun.rotation = Vector3(-theta, deg_to_rad(28.0), 0.0)
 	var day: float = clamp(elev * 3.0, 0.0, 1.0)
 	var golden: float = clamp(1.0 - abs(elev) * 6.0, 0.0, 1.0)
-	sun.light_energy = lerp(0.05, 1.5, day)
+	sun.light_energy = lerp(0.02, 1.15, day)
 	sun.light_color = Color(1.0, lerp(0.62, 0.97, day), lerp(0.42, 0.90, day))
 	sky_mat.sky_top_color = NIGHT_TOP.lerp(DAY_TOP, day)
 	sky_mat.sky_horizon_color = NIGHT_HORIZON.lerp(DAY_HORIZON, day).lerp(Color(0.95, 0.62, 0.38), golden * 0.6)
-	env.ambient_light_energy = lerp(0.15, 1.0, day)
+	env.ambient_light_energy = lerp(0.08, 0.45, day)
 	env.fog_light_color = sky_mat.sky_horizon_color
 	for lamp in _lamps:
 		lamp.light_energy = (1.0 - day) * 2.4
