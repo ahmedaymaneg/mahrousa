@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
 
-uniform vec3 water_color : source_color = vec3(0.16, 0.38, 0.42);
-uniform vec3 water_deep : source_color = vec3(0.05, 0.16, 0.22);
+uniform vec3 water_color : source_color = vec3(0.09, 0.27, 0.35);
+uniform vec3 water_deep : source_color = vec3(0.03, 0.10, 0.15);
 uniform float speed = 1.0;
 
 void vertex() {
@@ -15,10 +15,16 @@ void vertex() {
 }
 
 void fragment() {
-	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
-	float ripple = 0.5 + 0.5 * sin(TIME * 2.0 + UV.x * 40.0);
-	ALBEDO = mix(water_deep, water_color, 0.35 + 0.45 * fres + 0.05 * ripple);
-	ROUGHNESS = mix(0.06, 0.3, fres);
-	METALLIC = 0.2;
-	SPECULAR = 0.75;
+	// two crossing ripple trains so the surface never reads as a flat band
+	float t = TIME * 0.6;
+	vec3 n = normalize(vec3(
+		sin(UV.x * 120.0 + t * 2.1) * 0.06 + sin(UV.x * 31.0 - t * 1.3) * 0.04,
+		1.0,
+		cos(UV.y * 95.0 + t * 1.7) * 0.06 + cos(UV.y * 27.0 + t * 0.9) * 0.04));
+	NORMAL = n;
+	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	ALBEDO = mix(water_deep, water_color, 0.55 + 0.30 * fres);
+	ROUGHNESS = mix(0.20, 0.06, fres);
+	METALLIC = 0.0;
+	SPECULAR = 0.65;
 }

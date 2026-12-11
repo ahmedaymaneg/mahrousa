@@ -336,6 +336,7 @@ func _build_street_dressing() -> void:
 		pi2.position = Vector3(px, SIDEWALK_H, HALF + 9.5)
 		pi2.rotation.y = rng.randf_range(0, TAU)
 		pi2.scale = Vector3(3.2, 3.2, 3.2)
+		_naturalize_tree(pi2)
 		add_child(pi2)
 		px += 12.0
 
@@ -353,22 +354,32 @@ func _build_street_dressing() -> void:
 		_satellite_dish(Vector3(bx, rng.randf_range(9.0, 22.0), bz))
 
 func _naturalize_tree(root: Node) -> void:
+	# Kenney trees carry a mint-cyan leaf material; give them believable colours.
+	# Override per surface, matching the material name, because material_override
+	# would paint the trunk and the leaves the same colour.
 	var leaf := StandardMaterial3D.new()
-	leaf.albedo_color = Color(0.20, 0.34, 0.16)
+	leaf.albedo_color = Color(0.17, 0.30, 0.13)
 	leaf.roughness = 0.95
 	leaf.metallic = 0.0
 	var bark := StandardMaterial3D.new()
-	bark.albedo_color = Color(0.32, 0.24, 0.16)
+	bark.albedo_color = Color(0.30, 0.22, 0.15)
 	bark.roughness = 0.95
 	var stack: Array[Node] = [root]
 	while stack.size() > 0:
 		var n: Node = stack.pop_back()
 		if n is MeshInstance3D:
-			var m: Material = n.get_active_material(0)
-			if m is BaseMaterial3D and str(m.resource_name).to_lower().contains("leaf"):
-				n.material_override = leaf
-			else:
-				n.material_override = bark
+			var mi: MeshInstance3D = n
+			var mesh: Mesh = mi.mesh
+			if mesh != null:
+				for i in range(mesh.get_surface_count()):
+					var src: Material = mesh.surface_get_material(i)
+					var nm: String = ""
+					if src != null:
+						nm = str(src.resource_name).to_lower()
+					if nm.contains("leaf") or nm.contains("green") or nm.contains("foliage"):
+						mi.set_surface_override_material(i, leaf)
+					else:
+						mi.set_surface_override_material(i, bark)
 		for c in n.get_children():
 			stack.append(c)
 
@@ -520,7 +531,20 @@ func _build_nile() -> void:
 	_add_box(Vector3(0, -0.75, HALF + 12.5), Vector3(HALF * 2 + 40, 2.2, 1.2), Color(0.55, 0.53, 0.48), true)
 	var cz := HALF + 6.0
 	var prom := _add_box(Vector3(0, SIDEWALK_H * 0.5, cz), Vector3(HALF * 2 + 40, SIDEWALK_H, 12), Color(0.70, 0.68, 0.62), true)
-	prom.get_child(0).material_override = _textured("Concrete049", Color(0.52, 0.50, 0.47), 40.0)
+	prom.get_child(0).material_override = _textured("Concrete049", Color(0.66, 0.63, 0.58), 120.0)
+
+	# far bank: a low skyline across the water so the river has two sides
+	var frng := RandomNumberGenerator.new()
+	frng.seed = 991
+	var bank := _add_box(Vector3(0, -1.2, HALF + 372.0), Vector3(900, 5.0, 70.0), Color(0.58, 0.55, 0.47), false)
+	bank.get_child(0).material_override = _textured("Ground054", Color(0.62, 0.58, 0.48), 70.0)
+	for i in range(34):
+		var bw := frng.randf_range(9.0, 24.0)
+		var bh := frng.randf_range(6.0, 30.0)
+		var bd := frng.randf_range(9.0, 18.0)
+		var bx2 := -430.0 + float(i) * 26.0 + frng.randf_range(-5.0, 5.0)
+		_add_box(Vector3(bx2, 1.5 + bh * 0.5, HALF + 392.0 + frng.randf_range(-10.0, 10.0)),
+			Vector3(bw, bh, bd), WALLS[i % WALLS.size()], false)
 
 	var rail := MultiMesh.new()
 	rail.transform_format = MultiMesh.TRANSFORM_3D

@@ -3,6 +3,7 @@ extends Node3D
 const CityScript = preload("res://scripts/city.gd")
 const PlayerScript = preload("res://scripts/player.gd")
 const CarScript = preload("res://scripts/car.gd")
+const RealStreetScript = preload("res://scripts/real_street.gd")
 
 var city: Node3D
 var player: CharacterBody3D
@@ -22,6 +23,9 @@ var _spawn_yaw := 0.0
 var _drive_test := false
 var _lamps: Array[OmniLight3D] = []
 var _wall_mats: Array[ShaderMaterial] = []
+var _real := false
+var _spawn_given := false
+var _pano_sky: PanoramaSkyMaterial
 
 const DAY_TOP := Color(0.13, 0.32, 0.62)
 const DAY_HORIZON := Color(0.70, 0.79, 0.88)
@@ -35,18 +39,30 @@ func _ready() -> void:
 		if a.begins_with("--time="):
 			time_of_day = float(a.substr(7))
 		if a.begins_with("--spawn="):
+			_spawn_given = true
 			var parts := a.substr(8).split(",")
 			_spawn = Vector3(float(parts[0]), 1.4, float(parts[1]))
 		if a == "--drive":
 			_drive_test = true
+		if a == "--real":
+			_real = true
 		if a.begins_with("--yaw="):
 			_spawn_yaw = float(a.substr(6))
 	_build_environment()
-	city = CityScript.new()
-	city.name = "City"
-	add_child(city)
-	city.build()
-	_collect_city_nodes()
+	if _real:
+		city = RealStreetScript.new()
+		city.name = "RealStreet"
+		add_child(city)
+		city.build()
+		if not _spawn_given:
+			_spawn = Vector3(-46.0, 1.4, -7.2)
+			_spawn_yaw = -PI * 0.5
+	else:
+		city = CityScript.new()
+		city.name = "City"
+		add_child(city)
+		city.build()
+		_collect_city_nodes()
 	player = PlayerScript.new()
 	player.name = "Player"
 	add_child(player)
@@ -82,7 +98,13 @@ func _build_environment() -> void:
 	sky_mat.sky_horizon_color = DAY_HORIZON
 	sky_mat.ground_bottom_color = Color(0.16, 0.15, 0.13)
 	sky_mat.ground_horizon_color = Color(0.70, 0.72, 0.72)
-	sky.sky_material = sky_mat
+	if _real:
+		_pano_sky = PanoramaSkyMaterial.new()
+		_pano_sky.panorama = load("res://assets/hdri/cairo_sky_2k.hdr")
+		_pano_sky.energy_multiplier = 1.0
+		sky.sky_material = _pano_sky
+	else:
+		sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
@@ -90,7 +112,14 @@ func _build_environment() -> void:
 	env.fog_enabled = true
 	env.fog_density = 0.0022
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	env.fog_light_color = Color(0.72, 0.78, 0.86)
+	env.fog_light_color = Color(0.78, 0.76, 0.70) if _real else Color(0.72, 0.78, 0.86)
+	if _real:
+		env.fog_density = 0.0018
+		env.fog_sky_affect = 0.0
+		env.tonemap_exposure = 0.70
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.60, 0.58, 0.54)
+		env.ambient_light_energy = 1.15
 	we.environment = env
 	add_child(we)
 
@@ -122,6 +151,12 @@ func _build_hud() -> void:
 	layer.add_child(credits)
 
 func _update_time() -> void:
+	if _real:
+		sun.rotation = Vector3(deg_to_rad(-48.0), deg_to_rad(-118.0), 0.0)
+		sun.light_energy = 1.45
+		sun.light_color = Color(1.0, 0.96, 0.90)
+		sun.shadow_blur = 1.2
+		return
 	var t: float = fmod(time_of_day, 24.0)
 	var theta := (t - 6.0) / 12.0 * PI
 	var elev := sin(theta)
@@ -174,4 +209,7 @@ func _process(delta: float) -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(_shot_path)
 		print("SHOT ", _shot_path)
+		print("DEBUG player=", player.global_position, " city_children=", city.get_child_count())
+		var c3d: Camera3D = get_viewport().get_camera_3d()
+		print("DEBUG cam=", c3d.global_position, " far=", c3d.far, " fov=", c3d.fov)
 		get_tree().quit()
