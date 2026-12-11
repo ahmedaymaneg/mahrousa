@@ -2,6 +2,7 @@ extends Node3D
 
 const CityScript = preload("res://scripts/city.gd")
 const PlayerScript = preload("res://scripts/player.gd")
+const CarScript = preload("res://scripts/car.gd")
 
 var city: Node3D
 var player: CharacterBody3D
@@ -9,12 +10,16 @@ var sun: DirectionalLight3D
 var env: Environment
 var sky_mat: ProceduralSkyMaterial
 var time_of_day := 16.5
+var car: VehicleBody3D
+var driving := false
+var _e_was_down := false
 var clock_label: Label
 var hint_label: Label
 var _frames := 0
 var _shot_path := ""
 var _spawn := Vector3(-58, 1.4, -58)
 var _spawn_yaw := 0.0
+var _drive_test := false
 var _lamps: Array[OmniLight3D] = []
 var _wall_mats: Array[ShaderMaterial] = []
 
@@ -32,6 +37,8 @@ func _ready() -> void:
 		if a.begins_with("--spawn="):
 			var parts := a.substr(8).split(",")
 			_spawn = Vector3(float(parts[0]), 1.4, float(parts[1]))
+		if a == "--drive":
+			_drive_test = true
 		if a.begins_with("--yaw="):
 			_spawn_yaw = float(a.substr(6))
 	_build_environment()
@@ -46,6 +53,12 @@ func _ready() -> void:
 	player.global_position = _spawn
 	player.yaw = _spawn_yaw
 	player.cam_pivot.rotation.y = _spawn_yaw
+	car = CarScript.new()
+	car.name = "Car"
+	add_child(car)
+	car.global_position = Vector3(-58, 0.4, -76)
+	car.rotation.y = PI
+
 	_build_hud()
 	_update_time()
 
@@ -125,14 +138,38 @@ func _update_time() -> void:
 	for m in _wall_mats:
 		m.set_shader_parameter("window_emission", (1.0 - day) * 1.1)
 
+func _handle_vehicle() -> void:
+	var e_down := Input.is_key_pressed(KEY_E)
+	if e_down and not _e_was_down:
+		if driving:
+			driving = false
+			car.driver = null
+			player.visible = true
+			player.global_position = car.global_position + car.global_transform.basis.x * 2.6 + Vector3(0, 1.0, 0)
+		elif player.global_position.distance_to(car.global_position) < 6.0:
+			driving = true
+			car.driver = player
+			player.visible = false
+	_e_was_down = e_down
+	if driving:
+		player.global_position = car.global_position + Vector3(0, 1.2, 0)
+		player.cam_pivot.global_position = car.global_position + Vector3(0, 1.9, 0)
+
 func _process(delta: float) -> void:
+	_handle_vehicle()
 	time_of_day = fmod(time_of_day + delta * (24.0 / (24.0 * 60.0)), 24.0)
 	_update_time()
 	var h := int(time_of_day)
 	var mi := int((time_of_day - h) * 60.0)
 	clock_label.text = "%02d:%02d" % [h, mi]
 	_frames += 1
-	if _shot_path != "" and _frames == 90:
+	if _drive_test and _frames == 8:
+		driving = true
+		car.driver = player
+		car.test_throttle = 1.0
+		car.test_steer = 0.12
+		player.visible = false
+	if _shot_path != "" and _frames == (55 if _drive_test else 45):
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(_shot_path)
 		print("SHOT ", _shot_path)

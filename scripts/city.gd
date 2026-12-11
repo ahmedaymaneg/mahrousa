@@ -64,6 +64,7 @@ func build() -> void:
 	# palms replaced by the Kenney nature kit for now
 	_build_lamps()
 	_scatter_props()
+	_build_street_dressing()
 
 # ---------------------------------------------------------------- helpers
 
@@ -181,7 +182,7 @@ func _build_block(i: int, j: int) -> void:
 	var cx := x0 + BLOCK * 0.5
 	var cz := z0 + BLOCK * 0.5
 	var slab := _add_box(Vector3(cx, SIDEWALK_H * 0.5, cz), Vector3(BLOCK, SIDEWALK_H, BLOCK), Color(0.80, 0.78, 0.74), true)
-	slab.get_child(0).material_override = _textured("Concrete049", Color(0.92, 0.90, 0.86), 14.0)
+	slab.get_child(0).material_override = _textured("Concrete049", Color(0.62, 0.60, 0.57), 22.0)
 
 	var lots := 2
 	var lot_w := (BLOCK - 7.0) / lots
@@ -206,6 +207,7 @@ func _add_building(pos: Vector3, size: Vector3, bx0: float, bz0: float) -> void:
 	inst.scale = Vector3(scale_factor, scale_factor, scale_factor)
 	inst.position = Vector3(pos.x, SIDEWALK_H, pos.z)
 	inst.rotation.y = 0.0 if rng.randf() < 0.5 else PI * 0.5
+	_tint_building(inst)
 	add_child(inst)
 
 	var footprint := Vector3(bbox.x * scale_factor, bbox.y * scale_factor, bbox.z * scale_factor)
@@ -226,19 +228,19 @@ func _add_building(pos: Vector3, size: Vector3, bx0: float, bz0: float) -> void:
 	var sign_pos := Vector3.ZERO
 	var yaw := 0.0
 	if m == left_d:
-		sign_pos = Vector3(pos.x - footprint.x * 0.5 - 0.08, SIDEWALK_H + footprint.y * 0.42, pos.z)
+		sign_pos = Vector3(pos.x - footprint.x * 0.5 - 0.08, SIDEWALK_H + 3.6, pos.z)
 		yaw = -PI * 0.5
 	elif m == right_d:
-		sign_pos = Vector3(pos.x + footprint.x * 0.5 + 0.08, SIDEWALK_H + footprint.y * 0.42, pos.z)
+		sign_pos = Vector3(pos.x + footprint.x * 0.5 + 0.08, SIDEWALK_H + 3.6, pos.z)
 		yaw = PI * 0.5
 	elif m == back_d:
-		sign_pos = Vector3(pos.x, SIDEWALK_H + footprint.y * 0.42, pos.z - footprint.z * 0.5 - 0.08)
+		sign_pos = Vector3(pos.x, SIDEWALK_H + 3.6, pos.z - footprint.z * 0.5 - 0.08)
 		yaw = PI
 	else:
-		sign_pos = Vector3(pos.x, SIDEWALK_H + footprint.y * 0.42, pos.z + footprint.z * 0.5 + 0.08)
+		sign_pos = Vector3(pos.x, SIDEWALK_H + 3.6, pos.z + footprint.z * 0.5 + 0.08)
 		yaw = 0.0
 
-	var sign_w: float = min(footprint.x, footprint.z) * 0.62
+	var sign_w: float = clamp(min(footprint.x, footprint.z) * 0.42, 2.4, 4.6)
 	var board := MeshInstance3D.new()
 	var q := QuadMesh.new()
 	q.size = Vector2(sign_w, sign_w * 0.22)
@@ -254,16 +256,49 @@ func _add_building(pos: Vector3, size: Vector3, bx0: float, bz0: float) -> void:
 	board.rotation.y = yaw
 	add_child(board)
 
+	var awning := MeshInstance3D.new()
+	var aq := QuadMesh.new()
+	aq.size = Vector2(sign_w, 1.6)
+	awning.mesh = aq
+	var amat := StandardMaterial3D.new()
+	var acol: Color = SIGN_COLORS[rng.randi() % SIGN_COLORS.size()].lightened(0.15)
+	amat.albedo_color = acol
+	amat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	awning.material_override = amat
+	awning.position = sign_pos + Vector3(0, -1.05, 0) + Vector3(sin(yaw), 0, cos(yaw)) * 0.55
+	awning.rotation.y = yaw
+	awning.rotation.x = -0.28
+	add_child(awning)
+
 	var label := Label3D.new()
 	label.text = SHOP_NAMES[rng.randi() % SHOP_NAMES.size()]
 	label.font = font
 	label.font_size = 64
-	label.pixel_size = 0.009
+	label.pixel_size = 0.0075
 	label.outline_size = 8
 	label.outline_modulate = Color(0.05, 0.05, 0.05)
 	label.position = sign_pos + Vector3(sin(yaw), 0, cos(yaw)) * 0.06
 	label.rotation.y = yaw
 	add_child(label)
+
+const BUILDING_TINTS := [
+	Color(0.98, 0.90, 0.76), Color(0.95, 0.84, 0.68), Color(1.0, 0.96, 0.88),
+	Color(0.88, 0.86, 0.82), Color(0.90, 0.78, 0.66), Color(0.82, 0.80, 0.78)
+]
+
+func _tint_building(root: Node) -> void:
+	var tint: Color = BUILDING_TINTS[rng.randi() % BUILDING_TINTS.size()]
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = load("res://assets/kenney/buildings/Textures/colormap.png")
+	mat.albedo_color = tint
+	mat.roughness = 0.85
+	var stack: Array[Node] = [root]
+	while stack.size() > 0:
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			n.material_override = mat
+		for c in n.get_children():
+			stack.append(c)
 
 func _scene_bounds(root: Node) -> Vector3:
 	var mn := Vector3(1e9, 1e9, 1e9)
@@ -282,6 +317,111 @@ func _scene_bounds(root: Node) -> Vector3:
 		for c in n.get_children():
 			stack.append(c)
 	return mx - mn
+
+func _build_street_dressing() -> void:
+	# market stalls along the main street kerbs
+	var z := -120.0
+	while z < 120.0:
+		for side in [-1.0, 1.0]:
+			if rng.randf() < 0.45:
+				continue
+			var sx: float = -58.0 + side * 9.4
+			_market_stall(Vector3(sx, SIDEWALK_H, z + rng.randf_range(-2.0, 2.0)), side)
+		z += 14.0
+	# corniche benches and kiosks
+	var x := -HALF + 10.0
+	while x < HALF:
+		_bench(Vector3(x, SIDEWALK_H, HALF + 3.0), 0.0)
+		if rng.randf() < 0.35:
+			_kiosk(Vector3(x + 6.0, SIDEWALK_H, HALF + 8.5), 0.0)
+		x += 18.0
+	# satellite dishes and water tanks on the roofs of the front row
+	for i in range(18):
+		var bx := -HALF + rng.randf_range(6.0, HALF * 2.0 - 6.0)
+		var bz := -HALF + rng.randf_range(6.0, HALF * 2.0 - 6.0)
+		_satellite_dish(Vector3(bx, rng.randf_range(9.0, 22.0), bz))
+
+func _market_stall(pos: Vector3, facing: float) -> void:
+	var table := MeshInstance3D.new()
+	var tb := BoxMesh.new()
+	tb.size = Vector3(2.2, 0.85, 1.2)
+	table.mesh = tb
+	table.material_override = _plain(Color(0.55, 0.42, 0.28), 0.9)
+	table.position = pos + Vector3(0, 0.45, 0)
+	add_child(table)
+	var canopy := MeshInstance3D.new()
+	var cq := QuadMesh.new()
+	cq.size = Vector2(2.6, 1.9)
+	canopy.mesh = cq
+	var cmat := StandardMaterial3D.new()
+	cmat.albedo_color = Color(0.75, 0.22, 0.18) if rng.randf() < 0.5 else Color(0.15, 0.35, 0.45)
+	cmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	canopy.material_override = cmat
+	canopy.position = pos + Vector3(0, 2.35, 0)
+	canopy.rotation.x = -PI * 0.5
+	add_child(canopy)
+	for dx in [-1.0, 1.0]:
+		for dz in [-0.75, 0.75]:
+			var pole := MeshInstance3D.new()
+			var pc := CylinderMesh.new()
+			pc.top_radius = 0.04
+			pc.bottom_radius = 0.04
+			pc.height = 2.3
+			pole.mesh = pc
+			pole.material_override = _plain(Color(0.35, 0.35, 0.36), 0.6)
+			pole.position = pos + Vector3(dx, 1.15, dz)
+			add_child(pole)
+
+func _bench(pos: Vector3, yaw: float) -> void:
+	var seat := MeshInstance3D.new()
+	var sb := BoxMesh.new()
+	sb.size = Vector3(1.8, 0.08, 0.45)
+	seat.mesh = sb
+	seat.material_override = _plain(Color(0.42, 0.30, 0.20), 0.85)
+	seat.position = pos + Vector3(0, 0.45, 0)
+	seat.rotation.y = yaw
+	add_child(seat)
+	var back := MeshInstance3D.new()
+	var bb := BoxMesh.new()
+	bb.size = Vector3(1.8, 0.35, 0.06)
+	back.mesh = bb
+	back.material_override = seat.material_override
+	back.position = pos + Vector3(0, 0.68, -0.2)
+	add_child(back)
+
+func _kiosk(pos: Vector3, yaw: float) -> void:
+	var body := MeshInstance3D.new()
+	var kb := BoxMesh.new()
+	kb.size = Vector3(1.8, 2.2, 1.4)
+	body.mesh = kb
+	body.material_override = _plain(Color(0.30, 0.36, 0.42), 0.8)
+	body.position = pos + Vector3(0, 1.1, 0)
+	body.rotation.y = yaw
+	add_child(body)
+	var glow := MeshInstance3D.new()
+	var gq := QuadMesh.new()
+	gq.size = Vector2(1.4, 0.7)
+	glow.mesh = gq
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color(1.0, 0.92, 0.75)
+	gm.emission_enabled = true
+	gm.emission = Color(1.0, 0.88, 0.6)
+	gm.emission_energy_multiplier = 1.4
+	glow.material_override = gm
+	glow.position = pos + Vector3(0, 1.5, 0.72)
+	add_child(glow)
+
+func _satellite_dish(pos: Vector3) -> void:
+	var dish := MeshInstance3D.new()
+	var dm := CylinderMesh.new()
+	dm.top_radius = 0.55
+	dm.bottom_radius = 0.12
+	dm.height = 0.22
+	dish.mesh = dm
+	dish.material_override = _plain(Color(0.82, 0.82, 0.80), 0.6)
+	dish.position = pos
+	dish.rotation = Vector3(rng.randf_range(-0.6, -0.2), rng.randf_range(0, TAU), 0)
+	add_child(dish)
 
 func _scatter_props() -> void:
 	# parked cars along the corniche and a few side streets
