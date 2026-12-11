@@ -1,8 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled;
 
-uniform vec3 water_color : source_color = vec3(0.10, 0.26, 0.30);
-uniform vec3 water_deep : source_color = vec3(0.02, 0.07, 0.12);
+uniform vec3 water_color : source_color = vec3(0.16, 0.38, 0.42);
+uniform vec3 water_deep : source_color = vec3(0.05, 0.16, 0.22);
 uniform float speed = 1.0;
 
 void vertex() {

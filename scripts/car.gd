@@ -13,26 +13,26 @@ func _ready() -> void:
 	mass = 1250.0
 	var cs := CollisionShape3D.new()
 	var box := BoxShape3D.new()
-	box.size = Vector3(1.7, 1.1, 3.9)
+	box.size = Vector3(1.9, 1.2, 3.3)
 	cs.shape = box
 	cs.position.y = 0.62
 	add_child(cs)
 
 	var model := MODEL.instantiate()
 	var bounds := _bounds(model)
-	var s: float = 4.3 / max(bounds.z, 0.1)
+	var s: float = 1.95 / max(bounds.x, 0.1)
 	model.scale = Vector3(s, s, s)
 	model.position.y = -bounds.y * s * 0.5 + 0.32
 	add_child(model)
 
 	var wheel_positions := [
-		Vector3(0.82, 0.35, 1.35), Vector3(-0.82, 0.35, 1.35),
-		Vector3(0.82, 0.35, -1.35), Vector3(-0.82, 0.35, -1.35)
+		Vector3(0.72, 0.32, 1.05), Vector3(-0.72, 0.32, 1.05),
+		Vector3(0.72, 0.32, -1.05), Vector3(-0.72, 0.32, -1.05)
 	]
 	for i in range(wheel_positions.size()):
 		var w := VehicleWheel3D.new()
 		w.position = wheel_positions[i]
-		w.wheel_radius = 0.35
+		w.wheel_radius = 0.31
 		w.wheel_rest_length = 0.18
 		w.suspension_travel = 0.25
 		w.suspension_stiffness = 40.0

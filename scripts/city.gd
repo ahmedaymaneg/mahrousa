@@ -182,7 +182,7 @@ func _build_block(i: int, j: int) -> void:
 	var cx := x0 + BLOCK * 0.5
 	var cz := z0 + BLOCK * 0.5
 	var slab := _add_box(Vector3(cx, SIDEWALK_H * 0.5, cz), Vector3(BLOCK, SIDEWALK_H, BLOCK), Color(0.80, 0.78, 0.74), true)
-	slab.get_child(0).material_override = _textured("Concrete049", Color(0.62, 0.60, 0.57), 22.0)
+	slab.get_child(0).material_override = _textured("Concrete049", Color(0.46, 0.45, 0.43), 26.0)
 
 	var lots := 2
 	var lot_w := (BLOCK - 7.0) / lots
@@ -328,6 +328,17 @@ func _build_street_dressing() -> void:
 			var sx: float = -58.0 + side * 9.4
 			_market_stall(Vector3(sx, SIDEWALK_H, z + rng.randf_range(-2.0, 2.0)), side)
 		z += 14.0
+	# palms along the corniche
+	var px := -HALF + 6.0
+	while px < HALF:
+		var palm: PackedScene = TREE_SCENES[0]
+		var pi2 := palm.instantiate()
+		pi2.position = Vector3(px, SIDEWALK_H, HALF + 9.5)
+		pi2.rotation.y = rng.randf_range(0, TAU)
+		pi2.scale = Vector3(3.2, 3.2, 3.2)
+		add_child(pi2)
+		px += 12.0
+
 	# corniche benches and kiosks
 	var x := -HALF + 10.0
 	while x < HALF:
@@ -340,6 +351,26 @@ func _build_street_dressing() -> void:
 		var bx := -HALF + rng.randf_range(6.0, HALF * 2.0 - 6.0)
 		var bz := -HALF + rng.randf_range(6.0, HALF * 2.0 - 6.0)
 		_satellite_dish(Vector3(bx, rng.randf_range(9.0, 22.0), bz))
+
+func _naturalize_tree(root: Node) -> void:
+	var leaf := StandardMaterial3D.new()
+	leaf.albedo_color = Color(0.20, 0.34, 0.16)
+	leaf.roughness = 0.95
+	leaf.metallic = 0.0
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color(0.32, 0.24, 0.16)
+	bark.roughness = 0.95
+	var stack: Array[Node] = [root]
+	while stack.size() > 0:
+		var n: Node = stack.pop_back()
+		if n is MeshInstance3D:
+			var m: Material = n.get_active_material(0)
+			if m is BaseMaterial3D and str(m.resource_name).to_lower().contains("leaf"):
+				n.material_override = leaf
+			else:
+				n.material_override = bark
+		for c in n.get_children():
+			stack.append(c)
 
 func _market_stall(pos: Vector3, facing: float) -> void:
 	var table := MeshInstance3D.new()
@@ -469,23 +500,27 @@ func _scatter_props() -> void:
 		var bz := -HALF + rng.randf_range(0.0, HALF * 2.0)
 		inst.position = Vector3(bx, SIDEWALK_H, bz)
 		inst.rotation.y = rng.randf_range(0.0, TAU)
+		_naturalize_tree(inst)
 		add_child(inst)
 
 func _build_nile() -> void:
 	var water := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(420, 190)
-	pm.subdivide_width = 80
-	pm.subdivide_depth = 40
+	pm.size = Vector2(700, 420)
+	pm.subdivide_width = 90
+	pm.subdivide_depth = 50
 	water.mesh = pm
 	var wm := ShaderMaterial.new()
 	wm.shader = water_shader
 	water.material_override = wm
-	water.position = Vector3(0, 0.05, HALF + 96.0)
+	water.position = Vector3(0, -1.35, HALF + 190.0)
 	add_child(water)
 
+	# embankment wall down to the water
+	_add_box(Vector3(0, -0.75, HALF + 12.5), Vector3(HALF * 2 + 40, 2.2, 1.2), Color(0.55, 0.53, 0.48), true)
 	var cz := HALF + 6.0
-	_add_box(Vector3(0, SIDEWALK_H * 0.5, cz), Vector3(HALF * 2 + 40, SIDEWALK_H, 12), Color(0.70, 0.68, 0.62), true)
+	var prom := _add_box(Vector3(0, SIDEWALK_H * 0.5, cz), Vector3(HALF * 2 + 40, SIDEWALK_H, 12), Color(0.70, 0.68, 0.62), true)
+	prom.get_child(0).material_override = _textured("Concrete049", Color(0.52, 0.50, 0.47), 40.0)
 
 	var rail := MultiMesh.new()
 	rail.transform_format = MultiMesh.TRANSFORM_3D

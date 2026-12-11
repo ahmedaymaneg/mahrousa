@@ -89,6 +89,7 @@ func _build_environment() -> void:
 	env.tonemap_exposure = 0.9
 	env.fog_enabled = true
 	env.fog_density = 0.0022
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.fog_light_color = Color(0.72, 0.78, 0.86)
 	we.environment = env
 	add_child(we)
@@ -127,11 +128,11 @@ func _update_time() -> void:
 	sun.rotation = Vector3(-theta, deg_to_rad(28.0), 0.0)
 	var day: float = clamp(elev * 3.0, 0.0, 1.0)
 	var golden: float = clamp(1.0 - abs(elev) * 6.0, 0.0, 1.0)
-	sun.light_energy = lerp(0.02, 1.15, day)
+	sun.light_energy = lerp(0.02, 0.85, day)
 	sun.light_color = Color(1.0, lerp(0.62, 0.97, day), lerp(0.42, 0.90, day))
 	sky_mat.sky_top_color = NIGHT_TOP.lerp(DAY_TOP, day)
-	sky_mat.sky_horizon_color = NIGHT_HORIZON.lerp(DAY_HORIZON, day).lerp(Color(0.95, 0.62, 0.38), golden * 0.6)
-	env.ambient_light_energy = lerp(0.08, 0.45, day)
+	sky_mat.sky_horizon_color = NIGHT_HORIZON.lerp(DAY_HORIZON, day).lerp(Color(0.98, 0.58, 0.30), golden * 0.85)
+	env.ambient_light_energy = lerp(0.10, 0.38, day)
 	env.fog_light_color = sky_mat.sky_horizon_color
 	for lamp in _lamps:
 		lamp.light_energy = (1.0 - day) * 2.4
@@ -153,7 +154,7 @@ func _handle_vehicle() -> void:
 	_e_was_down = e_down
 	if driving:
 		player.global_position = car.global_position + Vector3(0, 1.2, 0)
-		player.cam_pivot.global_position = car.global_position + Vector3(0, 1.9, 0)
+		player.cam_pivot.global_position = car.global_position + Vector3(0, 2.3, 0)
 
 func _process(delta: float) -> void:
 	_handle_vehicle()
