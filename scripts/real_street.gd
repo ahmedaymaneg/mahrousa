@@ -46,6 +46,9 @@ var _dishes: Array[Transform3D] = []
 var _bars: Array[Transform3D] = []
 var _shop_glass: Array[Transform3D] = []
 var _shutters: Array[Transform3D] = []
+var _interiors: Array[Transform3D] = []
+var _awnings: Array[Transform3D] = []
+var _awning_cols: Array[Color] = []
 
 func build() -> void:
 	rng.seed = 20261211
@@ -254,13 +257,25 @@ func _facade(cx: float, face_z: float, w: float, floors: int, outward: float) ->
 		var opening := bay_w - 1.0
 		# dark shop interior behind glass
 		_shop_glass.append(Transform3D(
-			Basis(Vector3.UP, 0.0 if outward < 0 else PI).scaled(Vector3(opening, shop_h, 1.0)),
+			Basis(Vector3.UP, PI if outward < 0 else 0.0).scaled(Vector3(opening, shop_h, 1.0)),
 			Vector3(bx, KERB_H + shop_h * 0.5, face_z + outward * 0.06)))
 		# some shops are shuttered (Cairo midday)
 		if rng.randf() < 0.35:
 			_shutters.append(Transform3D(
-				Basis(Vector3.UP, 0.0 if outward < 0 else PI).scaled(Vector3(opening, shop_h, 1.0)),
+				Basis(Vector3.UP, PI if outward < 0 else 0.0).scaled(Vector3(opening, shop_h, 1.0)),
 				Vector3(bx, KERB_H + shop_h * 0.5, face_z + outward * 0.12)))
+		# lit shop interior set back from the opening
+		_interiors.append(Transform3D(
+			Basis(Vector3.UP, PI if outward < 0 else 0.0).scaled(Vector3(opening - 0.25, shop_h - 0.35, 1.0)),
+			Vector3(bx, KERB_H + shop_h * 0.5 - 0.05, face_z - outward * 0.45)))
+		# fabric awning over most shop fronts
+		if rng.randf() < 0.6:
+			var tilt := Basis(Vector3.RIGHT, deg_to_rad(-10.0))
+			var aw := Basis(Vector3.UP, PI if outward < 0 else 0.0) * tilt
+			_awnings.append(Transform3D(aw.scaled(Vector3(opening + 0.6, 0.10, 1.15)),
+				Vector3(bx, KERB_H + shop_h - 0.12, face_z + outward * 0.52)))
+			var cols := [Color(0.72, 0.16, 0.13), Color(0.14, 0.42, 0.28), Color(0.90, 0.88, 0.82), Color(0.18, 0.30, 0.50)]
+			_awning_cols.append(cols[rng.randi() % cols.size()])
 		# sign band above the shop
 		var sign := Label3D.new()
 		sign.text = SHOP_NAMES[rng.randi() % SHOP_NAMES.size()]
@@ -270,7 +285,7 @@ func _facade(cx: float, face_z: float, w: float, floors: int, outward: float) ->
 		sign.modulate = Color(0.98, 0.96, 0.90)
 		sign.outline_size = 0
 		sign.position = Vector3(bx, KERB_H + shop_h + 0.55, face_z + outward * 0.22)
-		sign.rotation.y = 0.0 if outward < 0 else PI
+		sign.rotation.y = PI if outward < 0 else 0.0
 		sign.no_depth_test = false
 		add_child(sign)
 		# sign board behind the text
@@ -280,7 +295,7 @@ func _facade(cx: float, face_z: float, w: float, floors: int, outward: float) ->
 		board.mesh = bq
 		board.material_override = _plain(_sign_colour(), 0.8)
 		board.position = Vector3(bx, KERB_H + shop_h + 0.55, face_z + outward * 0.18)
-		board.rotation.y = 0.0 if outward < 0 else PI
+		board.rotation.y = PI if outward < 0 else 0.0
 		add_child(board)
 
 	# upper floors: window grid
@@ -296,11 +311,11 @@ func _facade(cx: float, face_z: float, w: float, floors: int, outward: float) ->
 			var balc := rng.randf() < 0.55
 			_window(wx, wy, face_z, outward, win_w, win_h, balc)
 			if rng.randf() < 0.28:
-				_acs.append(Transform3D(Basis(Vector3.UP, 0.0 if outward < 0 else PI).scaled(Vector3(0.78, 0.55, 0.32)),
+				_acs.append(Transform3D(Basis(Vector3.UP, PI if outward < 0 else 0.0).scaled(Vector3(0.78, 0.55, 0.32)),
 					Vector3(wx + col_w * 0.34, wy - 0.75, face_z + outward * 0.22)))
 
 func _window(wx: float, wy: float, face_z: float, outward: float, w: float, h: float, balcony: bool) -> void:
-	var yaw := 0.0 if outward < 0 else PI
+	var yaw := PI if outward < 0 else 0.0
 	var basis := Basis(Vector3.UP, yaw)
 	# recessed glass
 	_glass.append(Transform3D(basis.scaled(Vector3(w, h, 1.0)), Vector3(wx, wy, face_z + outward * 0.04)))
@@ -356,6 +371,8 @@ func _flush_multimeshes() -> void:
 	_box_batch("Parapets", _parapets, _plain(Color(0.82, 0.80, 0.74), 0.9))
 	_box_batch("ACs", _acs, _plain(Color(0.86, 0.86, 0.84), 0.7))
 	_box_batch("Bars", _bars, _plain(Color(0.30, 0.31, 0.33), 0.55))
+	_interior_batch()
+	_awning_batch()
 	_tank_batch()
 	_dish_batch()
 
@@ -391,6 +408,39 @@ func _box_batch(name_: String, list: Array[Transform3D], mat: Material) -> void:
 	mmi.name = name_
 	mmi.multimesh = mm
 	mmi.material_override = mat
+	add_child(mmi)
+
+func _interior_batch() -> void:
+	if _interiors.is_empty():
+		return
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.35, 0.26, 0.16)
+	m.emission_enabled = true
+	m.emission = Color(1.0, 0.78, 0.48)
+	m.emission_energy_multiplier = 0.55
+	m.roughness = 0.9
+	_quad_batch("ShopInteriors", _interiors, m)
+
+func _awning_batch() -> void:
+	if _awnings.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	var b := BoxMesh.new()
+	b.size = Vector3(1.0, 1.0, 1.0)
+	mm.mesh = b
+	mm.instance_count = _awnings.size()
+	for i in range(_awnings.size()):
+		mm.set_instance_transform(i, _awnings[i])
+		mm.set_instance_color(i, _awning_cols[i])
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.roughness = 0.85
+	var mmi := MultiMeshInstance3D.new()
+	mmi.name = "Awnings"
+	mmi.multimesh = mm
+	mmi.material_override = m
 	add_child(mmi)
 
 func _tank_batch() -> void:
