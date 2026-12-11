@@ -1,0 +1,127 @@
+extends Node3D
+
+const CityScript = preload("res://scripts/city.gd")
+const PlayerScript = preload("res://scripts/player.gd")
+
+var city: Node3D
+var player: CharacterBody3D
+var sun: DirectionalLight3D
+var env: Environment
+var sky_mat: ProceduralSkyMaterial
+var time_of_day := 16.5
+var clock_label: Label
+var hint_label: Label
+var _frames := 0
+var _shot_path := ""
+var _lamps: Array[OmniLight3D] = []
+var _wall_mats: Array[ShaderMaterial] = []
+
+const DAY_TOP := Color(0.20, 0.42, 0.74)
+const DAY_HORIZON := Color(0.74, 0.82, 0.90)
+const NIGHT_TOP := Color(0.02, 0.03, 0.07)
+const NIGHT_HORIZON := Color(0.06, 0.09, 0.15)
+
+func _ready() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot="):
+			_shot_path = a.substr(7)
+		if a.begins_with("--time="):
+			time_of_day = float(a.substr(7))
+	_build_environment()
+	city = CityScript.new()
+	city.name = "City"
+	add_child(city)
+	city.build()
+	_collect_city_nodes()
+	player = PlayerScript.new()
+	player.name = "Player"
+	add_child(player)
+	player.global_position = Vector3(-37, 1.4, -37)
+	_build_hud()
+	_update_time()
+
+func _collect_city_nodes() -> void:
+	for child in city.get_children():
+		if child is OmniLight3D:
+			_lamps.append(child)
+	for key in city.mat_cache.keys():
+		if str(key).begins_with("w_"):
+			_wall_mats.append(city.mat_cache[key])
+
+func _build_environment() -> void:
+	var we := WorldEnvironment.new()
+	env = Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	sky_mat = ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = DAY_TOP
+	sky_mat.sky_horizon_color = DAY_HORIZON
+	sky_mat.ground_bottom_color = Color(0.16, 0.15, 0.13)
+	sky_mat.ground_horizon_color = Color(0.70, 0.72, 0.72)
+	sky.sky_material = sky_mat
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_density = 0.0022
+	env.fog_light_color = Color(0.72, 0.78, 0.86)
+	we.environment = env
+	add_child(we)
+
+	sun = DirectionalLight3D.new()
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 180.0
+	sun.shadow_bias = 0.04
+	add_child(sun)
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	clock_label = Label.new()
+	clock_label.position = Vector2(20, 16)
+	clock_label.add_theme_font_size_override("font_size", 22)
+	layer.add_child(clock_label)
+	hint_label = Label.new()
+	hint_label.position = Vector2(20, 620)
+	hint_label.text = "WASD للحركة  |  Shift للجري  |  الماوس للكاميرا  |  Esc لتحرير الماوس"
+	hint_label.add_theme_font_size_override("font_size", 18)
+	layer.add_child(hint_label)
+
+	var credits := Label.new()
+	credits.text = "3D: Kenney (CC0)  |  Textures: ambientCG (CC0)  |  Font: Cairo (OFL)"
+	credits.add_theme_font_size_override("font_size", 14)
+	credits.modulate = Color(1, 1, 1, 0.55)
+	credits.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	credits.position = Vector2(760, 690)
+	layer.add_child(credits)
+
+func _update_time() -> void:
+	var t: float = fmod(time_of_day, 24.0)
+	var theta := (t - 6.0) / 12.0 * PI
+	var elev := sin(theta)
+	sun.rotation = Vector3(-theta, deg_to_rad(28.0), 0.0)
+	var day: float = clamp(elev * 3.0, 0.0, 1.0)
+	var golden: float = clamp(1.0 - abs(elev) * 6.0, 0.0, 1.0)
+	sun.light_energy = lerp(0.05, 1.5, day)
+	sun.light_color = Color(1.0, lerp(0.62, 0.97, day), lerp(0.42, 0.90, day))
+	sky_mat.sky_top_color = NIGHT_TOP.lerp(DAY_TOP, day)
+	sky_mat.sky_horizon_color = NIGHT_HORIZON.lerp(DAY_HORIZON, day).lerp(Color(0.95, 0.62, 0.38), golden * 0.6)
+	env.ambient_light_energy = lerp(0.15, 1.0, day)
+	env.fog_light_color = sky_mat.sky_horizon_color
+	for lamp in _lamps:
+		lamp.light_energy = (1.0 - day) * 2.4
+	for m in _wall_mats:
+		m.set_shader_parameter("window_emission", (1.0 - day) * 1.1)
+
+func _process(delta: float) -> void:
+	time_of_day = fmod(time_of_day + delta * (24.0 / (24.0 * 60.0)), 24.0)
+	_update_time()
+	var h := int(time_of_day)
+	var mi := int((time_of_day - h) * 60.0)
+	clock_label.text = "%02d:%02d" % [h, mi]
+	_frames += 1
+	if _shot_path != "" and _frames == 90:
+		var img := get_viewport().get_texture().get_image()
+		img.save_png(_shot_path)
+		print("SHOT ", _shot_path)
+		get_tree().quit()
